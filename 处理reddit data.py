@@ -1,13 +1,3 @@
-# data_merger_and_cleaner.py
-"""
-合并多个CSV数据源并生成AI分析数据包
-功能：
-1. 合并多个CSV文件
-2. 统一清洗和去重
-3. 生成结构化数据包
-4. 输出AI分析提示词
-"""
-
 import pandas as pd
 import numpy as np
 from datetime import datetime
@@ -16,11 +6,6 @@ import json
 import re
 
 def load_multiple_csvs(file_list):
-    """加载多个CSV文件"""
-    print("=" * 60)
-    print("第一步：加载数据源")
-    print("=" * 60)
-    
     all_dataframes = []
     
     for i, file in enumerate(file_list, 1):
