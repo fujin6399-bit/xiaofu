@@ -38,7 +38,6 @@ def load_multiple_csvs(file_list):
     if not all_dataframes:
         raise ValueError("没有成功加载任何数据文件！")
     
-    # 合并所有数据
     combined_df = pd.concat(all_dataframes, ignore_index=True)
     print(f"\n合并后总数据量: {len(combined_df)} 条")
     
@@ -86,7 +85,6 @@ def deep_clean_data(df):
     
     original_count = len(df)
     
-    # 1. 清理文本
     def clean_text(text):
         if pd.isna(text):
             return ""
@@ -101,17 +99,14 @@ def deep_clean_data(df):
     df['Content_Clean'] = df['Content'].apply(clean_text)
     df['Full_Text'] = df['Title_Clean'] + ' ' + df['Content_Clean']
     
-    # 2. 去重（基于标题相似度）
     print(f"去重前: {len(df)} 条")
     df = df.drop_duplicates(subset=['Title'], keep='first')
     print(f"去重后: {len(df)} 条 (移除 {original_count - len(df)} 条)")
     
-    # 3. 过滤低质量内容
     df = df[df['Title_Clean'].str.len() >= 10]  # 标题至少10字符
     df = df[df['Upvotes'] >= 0]  # 移除异常upvotes
     df = df[df['Created Time'].notna()]  # 移除无时间数据
     
-    # 4. 过滤spam和bot帖子
     spam_patterns = ['[bot]', 'automod', 'moderator', 'removed by']
     df = df[~df['Title_Clean'].str.lower().str.contains('|'.join(spam_patterns), na=False)]
     
@@ -143,7 +138,6 @@ def extract_features(df):
     
     df['Material_Category'] = df['Full_Text'].apply(categorize)
     
-    # 2. 商业机会信号
     df['Has_Price_Signal'] = df['Full_Text'].str.lower().str.contains(
         'price|cost|expensive|cheap|discount|sale|budget', na=False)
     
@@ -156,21 +150,18 @@ def extract_features(df):
     df['Has_Demand_Signal'] = df['Full_Text'].str.lower().str.contains(
         'need|looking for|where to buy|recommend|best|alternative', na=False)
     
-    # 3. 时间特征
     df['Year'] = df['Created Time'].dt.year
     df['Month'] = df['Created Time'].dt.month
     df['Quarter'] = df['Created Time'].dt.quarter
     df['Week'] = df['Created Time'].dt.isocalendar().week
     df['DayOfWeek'] = df['Created Time'].dt.dayofweek
     df['Hour'] = df['Created Time'].dt.hour
-    
-    # 4. 互动指标
+
     df['Engagement_Score'] = df['Upvotes'] + df['Comments'] * 2
     df['Engagement_Level'] = pd.cut(df['Engagement_Score'], 
                                      bins=[0, 10, 50, 200, float('inf')],
                                      labels=['低', '中', '高', '极高'])
     
-    # 5. 文本长度特征
     df['Title_Length'] = df['Title_Clean'].str.len()
     df['Content_Length'] = df['Content_Clean'].str.len()
     df['Has_Long_Content'] = df['Content_Length'] > 200
@@ -185,14 +176,11 @@ def generate_analysis_package(df, output_dir='analysis_package'):
     print("第五步：生成分析数据包")
     print("=" * 60)
     
-    # 创建输出目录
     os.makedirs(output_dir, exist_ok=True)
     
-    # 1. 完整清洗数据
     df.to_csv(f'{output_dir}/complete_cleaned_data.csv', index=False, encoding='utf-8')
     print(f"✓ 完整数据: complete_cleaned_data.csv ({len(df)} 条)")
     
-    # 2. 高价值机会子集
     high_value = df[
         (df['Has_Price_Signal']) | 
         (df['Has_Supply_Issue']) |
@@ -201,7 +189,6 @@ def generate_analysis_package(df, output_dir='analysis_package'):
     high_value.to_csv(f'{output_dir}/high_value_opportunities.csv', index=False, encoding='utf-8')
     print(f"✓ 高价值机会: high_value_opportunities.csv ({len(high_value)} 条)")
     
-    # 3. 按建材类型分类导出
     for category in df['Material_Category'].unique():
         if category != '其他':
             subset = df[df['Material_Category'].str.contains(category, na=False)]
@@ -210,7 +197,6 @@ def generate_analysis_package(df, output_dir='analysis_package'):
                 subset.to_csv(filename, index=False, encoding='utf-8')
                 print(f"✓ {category}: {filename} ({len(subset)} 条)")
     
-    # 4. 生成统计摘要JSON - 修复时间处理
     valid_times = df['Created Time'].dropna()
     
     summary = {
@@ -246,12 +232,9 @@ def generate_analysis_package(df, output_dir='analysis_package'):
         json.dump(summary, f, indent=2, ensure_ascii=False)
     print(f"✓ 统计摘要: data_summary.json")
     
-    # 其他部分保持不变...
-    
     return output_dir
 
 def generate_ai_prompt(df, summary):
-    """生成AI分析提示词"""
     
     # 提取前10个高互动话题作为样本
     top_topics = df.nlargest(10, 'Engagement_Score')[['Title_Clean', 'Material_Category', 'Upvotes', 'Comments']].to_dict('records')
